@@ -35,6 +35,9 @@ export default function Chat() {
   const [reminderSaving, setReminderSaving] = useState(false);
   const [pushHint, setPushHint] = useState<string | null>(null);
   const [chatMode, setChatMode] = useState<"messages" | "managed_agent" | null>(null);
+  const [promptSource, setPromptSource] = useState<
+    "managed_agent" | "env" | "bundled" | null
+  >(null);
   const agentSessionRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -43,11 +46,18 @@ export default function Chat() {
     (async () => {
       try {
         const res = await fetch("/api/chat-config");
-        const data = (await res.json()) as { chatMode?: string };
+        const data = (await res.json()) as {
+          chatMode?: string;
+          promptSource?: "managed_agent" | "env" | "bundled";
+        };
         if (cancelled) return;
         setChatMode(data.chatMode === "managed_agent" ? "managed_agent" : "messages");
+        setPromptSource(data.promptSource ?? "bundled");
       } catch {
-        if (!cancelled) setChatMode("messages");
+        if (!cancelled) {
+          setChatMode("messages");
+          setPromptSource("bundled");
+        }
       }
     })();
     return () => {
@@ -346,9 +356,16 @@ export default function Chat() {
             Headstart
           </h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            {chatMode === "managed_agent"
-              ? "Claude managed agent — conversation continues on Anthropic’s servers."
-              : "Private assistant — only you have the code."}
+            {chatMode === null || promptSource === null
+              ? "Checking how Claude is connected…"
+              : promptSource === "managed_agent"
+                ? "Using your Anthropic Managed Agent (IDs from Vercel env)."
+                : promptSource === "env"
+                  ? "Using ANTHROPIC_SYSTEM_PROMPT from server env."
+                  : "Using bundled Professor’s Assistant prompt (agentcontext-style; see SETUP.md)."}
+          </p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-500">
+            Private — only someone with the PIN can open this.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
